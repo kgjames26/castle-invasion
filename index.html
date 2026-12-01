@@ -3,6 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+// Retour dans l'appli après l'avoir réduite (même correctif que Mecha Shark et motoXplosion) :
+// sur Android en plein écran, la barre du haut pouvait rester affichée et la page restait décalée vers le bas.
+// Au retour, l'affichage est recalculé plusieurs fois pendant que les barres système bougent ; si la page a
+// vraiment perdu de la hauteur, le premier toucher redemande le plein écran (le navigateur exige un geste).
+(function () {
+  try {
+    if (window.top !== window) return; // dans un cadre : la page qui le contient s'en charge
+    var avant = null;
+    var paysage = function () { return innerWidth > innerHeight; };
+    var relayout = function () {
+      var r = document.documentElement;
+      // page qui ne défile pas normalement : un décalage restant est un défaut, on le remet à zéro
+      if (r.scrollHeight <= innerHeight + 2 && (scrollX || scrollY)) scrollTo(0, 0);
+      r.style.height = 'calc(100% + 1px)'; void r.offsetHeight; r.style.height = '';
+      dispatchEvent(new Event('resize'));
+    };
+    var pleinEcran = function () {
+      if (!avant) return;
+      var a = avant; avant = null;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (paysage() !== a.p || innerHeight >= a.h - 4) return; // la page a retrouvé sa taille : rien à faire
+      var el = document.documentElement;
+      try {
+        var p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) { /* refusé : le recalcul suffit souvent */ }
+      setTimeout(relayout, 250);
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { avant = { h: innerHeight, p: paysage() }; return; }
+      [50, 300, 800, 1500].forEach(function (ms) { setTimeout(relayout, ms); });
+    });
+    addEventListener('pageshow', function () { setTimeout(relayout, 100); });
+    document.addEventListener('fullscreenchange', function () { setTimeout(relayout, 100); });
+    // capture : passe avant le jeu, sans bloquer le toucher
+    addEventListener('pointerdown', pleinEcran, { capture: true, passive: true });
+  } catch (e) { /* rien */ }
+})();
+</script>
 <meta name="theme-color" content="#2a1d10">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Castle Invasion</title>
